@@ -29,22 +29,11 @@ class SaleRequest extends FormRequest
                 'exists:customers,id',
             ],
 
-            'payment_method' => [
-                'nullable',
-                Rule::in(PaymentMethodEnum::values()),
-            ],
-
-            'paid' => [
-                'nullable',
-                'numeric',
-                'min:0',
-            ],
-
-            // الخصم العام على الفاتورة
             'discount' => [
                 'nullable',
                 'numeric',
                 'min:0',
+                'decimal:0,2',
             ],
 
             'items' => [
@@ -66,11 +55,34 @@ class SaleRequest extends FormRequest
                 'min:1',
             ],
 
-            // الخصم الخاص بكل صنف
             'items.*.discount' => [
                 'nullable',
                 'numeric',
                 'min:0',
+                'decimal:0,2',
+            ],
+
+            // Initial payments when creating the invoice.
+            'payments' => [
+                'nullable',
+                'array',
+            ],
+
+            'payments.*.amount' => [
+                'required',
+                'numeric',
+                'gt:0',
+                'max:9999999999999999',
+            ],
+
+            'payments.*.currency' => [
+                'required',
+                Rule::in(['USD', 'LBP']),
+            ],
+
+            'payments.*.payment_method' => [
+                'nullable',
+                Rule::in(PaymentMethodEnum::values()),
             ],
         ];
     }
@@ -78,6 +90,7 @@ class SaleRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
+
             $items = $this->input('items', []);
 
             if (!is_array($items) || empty($items)) {
@@ -93,9 +106,10 @@ class SaleRequest extends FormRequest
                 ->get()
                 ->keyBy('id');
 
-            $subtotal = 0;
+            $subtotal = '0.00';
 
             foreach ($items as $index => $item) {
+
                 if (
                     empty($item['product_id']) ||
                     !isset($item['quantity']) ||
@@ -106,13 +120,13 @@ class SaleRequest extends FormRequest
 
                 $product = $products->get($item['product_id']);
 
-                $price = (float) $product->selling_price;
-                $quantity = (int) $item['quantity'];
-                $itemDiscount = (float) ($item['discount'] ?? 0);
+                $price = (string) $product->selling_price;
+                $quantity = (string) ((int) $item['quantity']);
+                $itemDiscount = (string) ($item['discount'] ?? '0');
 
-                $itemTotal = $price * $quantity;
+                $itemTotal = bcmul($price, $quantity, 2);
 
-                if ($itemDiscount > $itemTotal) {
+                if (bccomp($itemDiscount, $itemTotal, 2) > 0) {
                     $validator->errors()->add(
                         "items.$index.discount",
                         __('The item discount cannot exceed its total.')
@@ -121,26 +135,46 @@ class SaleRequest extends FormRequest
                     continue;
                 }
 
-                $subtotal += $itemTotal - $itemDiscount;
+                $netItemTotal = bcsub(
+                    $itemTotal,
+                    $itemDiscount,
+                    2
+                );
+
+                $subtotal = bcadd(
+                    $subtotal,
+                    $netItemTotal,
+                    2
+                );
             }
 
-            $discount = (float) $this->input('discount', 0);
+            $discount = (string) $this->input('discount', '0');
 
-            if ($discount > $subtotal) {
+            if (bccomp($discount, $subtotal, 2) > 0) {
                 $validator->errors()->add(
                     'discount',
                     __('The invoice discount cannot exceed the subtotal after item discounts.')
                 );
             }
 
-            $total = max(0, $subtotal - $discount);
-            $paid = (float) $this->input('paid', 0);
+            // Validate LBP payments as whole numbers.
+            foreach ($this->input('payments', []) as $index => $payment) {
 
-            if ($paid > $total) {
-                $validator->errors()->add(
-                    'paid',
-                    __('The paid amount cannot exceed the invoice total.')
-                );
+                if (
+                    ($payment['currency'] ?? null) === 'LBP' &&
+                    isset($payment['amount']) &&
+                    is_numeric($payment['amount']) &&
+                    bccomp(
+                        (string) $payment['amount'],
+                        bcadd((string) $payment['amount'], '0', 0),
+                        8
+                    ) !== 0
+                ) {
+                    $validator->errors()->add(
+                        "payments.$index.amount",
+                        'LBP amount must be a whole number.'
+                    );
+                }
             }
         });
     }

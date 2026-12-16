@@ -1,12 +1,6 @@
 @extends('layouts.app')
 
 @section('content')
-<style>
-    #datepickers-container {
-        position: fixed;
-    }
-</style>
-
 @php
     $breadcrumbItems = [
         ['label' => __('dashboard.purchases'), 'url' => route('purchase.index')],
@@ -317,17 +311,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 language: @json(app()->getLocale()),
                 dateFormat: 'yyyy-mm-dd',
                 minDate: getMinimumExpiryDate(),
-                onShow: function (instance) {
-                    const field = input.getBoundingClientRect();
-                    const calendar = instance.$datepicker[0];
-                    const left = Math.max(
-                        8,
-                        Math.min(field.left, window.innerWidth - calendar.offsetWidth - 8)
-                    );
-
-                    calendar.style.top = `${field.bottom}px`;
-                    calendar.style.left = `${left}px`;
-                },
             }).data('datepicker');
 
             if (input.value) {

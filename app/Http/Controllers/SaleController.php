@@ -6,11 +6,14 @@ use App\Enums\PaidEnum;
 use App\Enums\StatusEnum;
 use App\Enums\PaymentMethodEnum;
 use App\Http\Requests\SaleRequest;
+use App\Http\Requests\StoreSalePaymentRequest;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\Sale;
 use App\Models\StockMovement;
+use App\Services\SalePaymentService;
+use App\Services\ExchangeRateService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
@@ -28,7 +31,7 @@ class SaleController extends Controller
         return view('dashboard.sales.index', compact('sales'));
     }
 
-    public function create()
+    public function create(ExchangeRateService $exchangeRateService)
     {
         $customers = Customer::orderBy('name')->get();
 
@@ -42,24 +45,30 @@ class SaleController extends Controller
                 'stock_quantity',
             ]);
 
-        $invoiceNumber = 'INV-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(4));
+        $invoiceNumber = 'INV-' . now()->format('YmdHis')
+            . '-' . strtoupper(Str::random(4));
 
-        return view('dashboard.sales.create', compact('customers','products','invoiceNumber'));
+        $exchangeRate = $exchangeRateService->current();
+
+        return view('dashboard.sales.create',compact('customers', 'products', 'invoiceNumber', 'exchangeRate'));
     }
-
-    public function store(SaleRequest $request)
+    
+    public function store(SaleRequest $request,SalePaymentService $paymentService,ExchangeRateService $exchangeRateService) 
     {
         $data = $request->validated();
 
-        $sale = DB::transaction(function () use ($data) {
+        $sale = DB::transaction(function () use (
+            $data,
+            $paymentService,
+            $exchangeRateService
+        ) {
 
-            $subtotal = 0;
+            $subtotal = '0.00';
             $saleItemsData = [];
 
             /*
-         * 1. جلب المنتجات وحساب إجمالي كل صنف.
-         * نعيد جلب الأسعار من قاعدة البيانات ولا نعتمد على المتصفح.
-         */
+            * 1. Retrieve products and calculate invoice subtotal.
+            */
             foreach ($data['items'] as $item) {
 
                 $product = Product::whereKey($item['product_id'])
@@ -67,61 +76,70 @@ class SaleController extends Controller
                     ->firstOrFail();
 
                 $quantity = (int) $item['quantity'];
-                $price = (float) $product->selling_price;
-                $itemDiscount = (float) ($item['discount'] ?? 0);
 
-                $itemTotal = ($quantity * $price) - $itemDiscount;
+                $price = (string) $product->selling_price;
 
-                if ($itemDiscount > ($quantity * $price)) {
+                $itemDiscount = (string) ($item['discount'] ?? '0');
+
+                $itemTotal = bcmul(
+                    $price,
+                    (string) $quantity,
+                    2
+                );
+
+                if (bccomp($itemDiscount, $itemTotal, 2) > 0) {
                     throw ValidationException::withMessages([
                         'items' => __('Item discount cannot exceed its total.'),
                     ]);
                 }
 
-                $subtotal += $itemTotal;
+                $netItemTotal = bcsub(
+                    $itemTotal,
+                    $itemDiscount,
+                    2
+                );
+
+                $subtotal = bcadd(
+                    $subtotal,
+                    $netItemTotal,
+                    2
+                );
 
                 $saleItemsData[] = [
                     'product' => $product,
                     'quantity' => $quantity,
                     'price' => $price,
                     'discount' => $itemDiscount,
-                    'total' => $itemTotal,
+                    'total' => $netItemTotal,
                 ];
             }
 
             /*
-         * 2. حساب إجمالي الفاتورة والمبلغ المتبقي.
-         */
-            $discount = (float) ($data['discount'] ?? 0);
-            $total = $subtotal - $discount;
-            $paid = (float) ($data['paid'] ?? 0);
+            * 2. Calculate invoice total.
+            */
+            $discount = (string) ($data['discount'] ?? '0');
 
-            if ($discount > $subtotal) {
+            if (bccomp($discount, $subtotal, 2) > 0) {
                 throw ValidationException::withMessages([
                     'discount' => __('Discount cannot exceed subtotal.'),
                 ]);
             }
 
-            if ($paid > $total) {
-                throw ValidationException::withMessages([
-                    'paid' => __('Paid amount cannot exceed total.'),
-                ]);
-            }
-
-            $remainingAmount = $total - $paid;
+            $total = bcsub(
+                $subtotal,
+                $discount,
+                2
+            );
 
             /*
-         * 3. تحديد حالة الدفع.
-         */
-            $status = $paid <= 0
-                ? PaidEnum::UNPAID->value
-                : ($paid < $total
-                    ? PaidEnum::PARTIALLY_PAID->value
-                    : PaidEnum::PAID->value);
+            * 3. Get current exchange rate snapshot.
+            */
+            $exchangeRate = $exchangeRateService->current();
 
             /*
-         * 4. إنشاء فاتورة البيع.
-         */
+            * 4. Create sale initially as unpaid.
+            * Payments will be registered through SalePaymentService.
+            */
             $sale = Sale::create([
                 'invoice_number' => $data['invoice_number'],
                 'customer_id' => $data['customer_id'] ?? null,
@@ -131,28 +149,31 @@ class SaleController extends Controller
                 'discount' => $discount,
                 'total' => $total,
 
-                'paid' => $paid,
-                'remaining_amount' => $remainingAmount,
+                'paid' => '0.00000000',
+                'remaining_amount' => $total,
 
-                'payment_method' => $data['payment_method']
-                    ?? PaymentMethodEnum::CASH->value,
+                'exchange_rate' => $exchangeRate,
 
-                'status' => $status,
+                'payment_method' => PaymentMethodEnum::CASH->value,
+
+                'status' => bccomp($total, '0', 2) === 0
+                    ? PaidEnum::PAID->value
+                    : PaidEnum::UNPAID->value,
             ]);
 
             /*
-         * 5. إنشاء تفاصيل الفاتورة وصرف المخزون باستخدام FEFO.
-         */
+            * 5. Create sale items and deduct stock using FEFO.
+            */
             foreach ($saleItemsData as $itemData) {
 
                 $product = $itemData['product'];
+
                 $requiredQuantity = $itemData['quantity'];
 
                 /*
-             * جلب الدفعات النشطة وغير المنتهية.
-             * الدفعات ذات تاريخ الانتهاء الأقرب أولاً.
-             * الدفعات التي لا تملك تاريخ انتهاء تأتي أخيراً.
-             */
+                * Get active, non-expired batches.
+                * Earliest expiry date first.
+                */
                 $batches = ProductBatch::where('product_id', $product->id)
                     ->where('status', StatusEnum::ACTIVE->value)
                     ->where('quantity', '>', 0)
@@ -178,10 +199,6 @@ class SaleController extends Controller
                     ]);
                 }
 
-                /*
-             * التأكد من أن إجمالي المخزون في المنتج
-             * لا يتعارض مع الكمية المطلوب بيعها.
-             */
                 if ((int) $product->stock_quantity < $requiredQuantity) {
                     throw ValidationException::withMessages([
                         'items' => __('The stock quantity of :product is inconsistent with its available batches. Please review the inventory.', [
@@ -191,8 +208,8 @@ class SaleController extends Controller
                 }
 
                 /*
-             * إنشاء SaleItem.
-             */
+                * Create sale item.
+                */
                 $saleItem = $sale->saleItems()->create([
                     'product_id' => $product->id,
                     'quantity' => $requiredQuantity,
@@ -204,8 +221,8 @@ class SaleController extends Controller
                 $remainingQuantity = $requiredQuantity;
 
                 /*
-             * توزيع الكمية على الدفعات حسب FEFO.
-             */
+                * Deduct from batches using FEFO.
+                */
                 foreach ($batches as $batch) {
 
                     if ($remainingQuantity <= 0) {
@@ -217,16 +234,22 @@ class SaleController extends Controller
                         (int) $batch->quantity
                     );
 
-                    // حفظ الدفعة المستخدمة في عملية البيع.
+                    /*
+                    * Save the batch used in this sale.
+                    * Include purchase_price if it is required
+                    * by your sale_item_batches migration.
+                    */
                     $saleItem->saleItemBatches()->create([
                         'product_batch_id' => $batch->id,
                         'quantity' => $deductQuantity,
+                        'purchase_price' => $batch->purchase_price,
                     ]);
 
-                    // خصم الكمية من الدفعة.
-                    $batch->decrement('quantity', $deductQuantity);
+                    $batch->decrement(
+                        'quantity',
+                        $deductQuantity
+                    );
 
-                    // تسجيل حركة المخزون.
                     StockMovement::create([
                         'type' => 'sale_out',
                         'quantity' => -$deductQuantity,
@@ -240,10 +263,23 @@ class SaleController extends Controller
                     $remainingQuantity -= $deductQuantity;
                 }
 
-                // تحديث المخزون الإجمالي للمنتج.
                 $product->decrement(
                     'stock_quantity',
                     $requiredQuantity
+                );
+            }
+
+            /*
+            * 6. Register initial payments, if provided.
+            *
+            * This is inside the same transaction as the sale and stock.
+            */
+            $initialPayments = $data['payments'] ?? [];
+
+            if (!empty($initialPayments)) {
+                $sale = $paymentService->registerPayments(
+                    $sale,
+                    $initialPayments
                 );
             }
 
@@ -262,6 +298,8 @@ class SaleController extends Controller
             'user',
             'saleItems.product',
             'saleItems.saleItemBatches.productBatch',
+            'payments.creator',
+            'adjustments.creator',
         ]);
 
         return view('dashboard.sales.show', compact('sale'));
@@ -288,7 +326,8 @@ class SaleController extends Controller
         }
 
         $products = Product::where('stock_quantity', '>', 0)
-            ->where('name', 'like', '%' . $search . '%')
+            ->where('barcode', 'like', '%' . $search . '%')
+            ->orWhere('name', 'like', '%' . $search . '%')
             ->orderBy('name')
             ->limit(10)
             ->get();
@@ -310,4 +349,28 @@ class SaleController extends Controller
             'stock' => (int) $product->stock_quantity,
         ];
     }
+
+    public function storePayment(StoreSalePaymentRequest $request,Sale $sale,SalePaymentService $paymentService) 
+    {
+        try {
+
+            $paymentService->registerPayments(
+                $sale,
+                $request->validated()['payments']
+            );
+
+            return redirect()
+                ->back()
+                ->with('success', 'Payment registered successfully.');
+
+        } catch (\InvalidArgumentException $e) {
+
+            return back()
+                ->withErrors([
+                    'payment' => $e->getMessage(),
+                ])
+                ->withInput();
+        }
+    }
+
 }

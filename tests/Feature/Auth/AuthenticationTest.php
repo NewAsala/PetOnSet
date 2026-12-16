@@ -8,6 +8,12 @@ test('login screen can be rendered', function () {
     $response->assertStatus(200);
 });
 
+test('guests visiting a localized product page are redirected to localized login', function () {
+    $response = $this->get('/en/product');
+
+    $response->assertRedirect(route('login', ['locale' => 'en'], absolute: false));
+});
+
 test('users can authenticate using the login screen', function () {
     $user = User::factory()->create();
 

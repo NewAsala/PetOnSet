@@ -4,6 +4,7 @@ use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -13,6 +14,17 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [SetLocale::class]);
+        $middleware->redirectGuestsTo(function (Request $request): string {
+            $locales = config('localization.locales');
+            $locale = $request->route('locale')
+                ?? $request->session()->get('locale', config('app.locale'));
+
+            if (! is_string($locale) || ! array_key_exists($locale, $locales)) {
+                $locale = config('app.fallback_locale');
+            }
+
+            return route('login', ['locale' => $locale]);
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

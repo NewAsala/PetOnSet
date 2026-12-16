@@ -295,7 +295,7 @@ class PurchaseController extends Controller
 
     public function show(Purchase $purchase)
     {
-        $purchase->load('supplier', 'purchaseItems.product');
+        $purchase->load('supplier', 'purchaseItems.product', 'purchaseItems.productBatches');
 
         return view('dashboard.purchases.show', compact('purchase'));
     }

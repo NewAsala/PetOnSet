@@ -70,6 +70,7 @@
                             <thead>
                                 <tr>
                                     <th>{{ __('dashboard.product') }}</th>
+                                    <th class="text-end">{{ __('dashboard.expiry_date') }}</th>
                                     <th class="text-end">{{ __('dashboard.cost') }}</th>
                                     <th class="text-end">{{ __('dashboard.quantity') }}</th>
                                     <th class="text-end">{{ __('dashboard.total') }}</th>
@@ -79,13 +80,14 @@
                                 @forelse ($purchase->purchaseItems as $item)
                                     <tr>
                                         <td class="min-w-20x">{{ $item->product?->name ?? __('dashboard.product_unavailable') }}</td>
+                                        <td class="text-end">{{ $item->productBatches->first()?->expiry_date?->format('Y-m-d') ?? '' }}</td>
                                         <td class="text-end">${{ number_format((float) $item->cost, 2) }}</td>
                                         <td class="text-end">{{ $item->quantity }}</td>
                                         <td class="text-end">${{ number_format((float) $item->total, 2) }}</td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="4" class="text-center text-muted">{{ __('dashboard.no_purchase_items') }}</td>
+                                        <td colspan="5" class="text-center text-muted">{{ __('dashboard.no_purchase_items') }}</td>
                                     </tr>
                                 @endforelse
                             </tbody>

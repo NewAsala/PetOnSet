@@ -14,6 +14,7 @@ class Sale extends Model
         'discount',
         'total',
         'paid',
+        'exchange_rate',
         'remaining_amount',
         'payment_method',
         'status',
@@ -39,5 +40,15 @@ class Sale extends Model
     public function reversions(): HasMany
     {
         return $this->hasMany(Reversion::class);
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(SalePayment::class);
+    }
+
+    public function adjustments(): HasMany
+    {
+        return $this->hasMany(SaleAdjustment::class);
     }
 }
