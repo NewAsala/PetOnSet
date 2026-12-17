@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Supplier;
+use App\Models\Customer;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,15 +19,15 @@ class CustomerRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => [
-                'required',
+                'nullable',
                 'string',
                 'lowercase',
                 'email',
                 'max:255',
-                Rule::unique(Supplier::class, 'email')->ignore($this->supplier?->id),
+                Rule::unique(Customer::class, 'email')->ignore($this->route('customer')),
             ],
             'address' => ['string','nullable', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:255']
+            'phone' => ['required', 'string', 'max:255']
         ];
     }
 }

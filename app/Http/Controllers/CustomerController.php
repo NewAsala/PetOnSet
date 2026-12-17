@@ -4,9 +4,20 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CustomerRequest;
 use App\Models\Customer;
+use Illuminate\Database\QueryException;
 
 class CustomerController extends Controller
 {
+    public function quickCreate(CustomerRequest $request)
+    {
+        $customer = Customer::create($request->validated());
+       
+        return response()->json([
+            'id' => $customer->id,
+            'name' => $customer->name,
+        ]);
+    }
+
     public function index (){
         // $customers = Customer::paginate(10);
         $customers = Customer::withCount('pets')
@@ -75,5 +86,5 @@ class CustomerController extends Controller
             ->route('customer.index')
             ->with('success', 'Customer deleted successfully.');
     }
-    
+
 }

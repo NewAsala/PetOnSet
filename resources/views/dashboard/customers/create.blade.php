@@ -28,8 +28,8 @@
         <form class="row g-4" method="POST" action="{{ route('customer.store') }}">
             @csrf
             <div class="col-md-6">
-                <label for="inputName" class="form-label">{{ __('dashboard.name') }}</label>
-                <input type="text" class="form-control @error('name') is-invalid @enderror" name="name" id="inputName" value="{{ old('name') }}" />
+                <label for="inputName" class="form-label">{{ __('dashboard.name') }} *</label>
+                <input type="text" class="form-control @error('name') is-invalid @enderror" name="name" id="inputName" value="{{ old('name') }}" required />
                 @error('name')
                     <div class="invalid-feedback">
                         {{ $message }}
@@ -46,8 +46,8 @@
                 @enderror
             </div>
             <div class="col-md-6">
-                <label for="inputPhone" class="form-label">{{ __('dashboard.phone') }}</label>
-                <input type="text" class="form-control @error('phone') is-invalid @enderror" name="phone" id="inputPhone" value="{{ old('phone') }}" />
+                <label for="inputPhone" class="form-label">{{ __('dashboard.phone') }} *</label>
+                <input type="text" class="form-control @error('phone') is-invalid @enderror" name="phone" id="inputPhone" value="{{ old('phone') }}" required />
                 @error('phone')
                     <div class="invalid-feedback">
                         {{ $message }}

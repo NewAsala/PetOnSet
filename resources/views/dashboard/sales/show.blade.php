@@ -4,51 +4,15 @@
 @section('content')
 
 @php
-    $saleStatusLabel = match ($sale->status) {
-        'Paid' => __('dashboard.paid'),
-        'Partially Paid' => __('dashboard.partially_paid'),
-        'Unpaid' => __('dashboard.unpaid'),
-        'Pending' => __('dashboard.pending'),
-        'Hold' => __('dashboard.sale_status_hold'),
-        'Canceled' => __('dashboard.sale_status_canceled'),
-        'Completed' => __('dashboard.completed'),
-        default => $sale->status ?? __('dashboard.unknown'),
-    };
-
-    $paymentMethodLabel = fn ($method) => match ($method) {
-        'Cash' => __('dashboard.cash'),
-        'By_Whish' => __('dashboard.by_whish'),
-        default => $method ?? '-',
-    };
-
-    // USD is the base currency.
-    $exchangeRate = (string) $sale->exchange_rate;
-
-    $remainingUSD = (string) ($sale->remaining_amount ?? '0');
-
-    // Calculate the remaining LBP and round UP to the nearest 1,000.
-    $remainingLBP = '0';
-
-    if (
-        bccomp($remainingUSD, '0', 8) > 0 &&
-        bccomp($exchangeRate, '0', 6) > 0
-    ) {
-        $exactLBP = bcmul($remainingUSD, $exchangeRate, 2);
-
-        $thousands = bcdiv($exactLBP, '1000', 0);
-
-        $roundedLBP = bcmul($thousands, '1000', 0);
-
-        if (bccomp($exactLBP, $roundedLBP, 2) > 0) {
-            $roundedLBP = bcadd($roundedLBP, '1000', 0);
-        }
-
-        $remainingLBP = $roundedLBP;
-    }
-
-    $payments = $sale->payments ?? collect();
-    $adjustments = $sale->adjustments ?? collect();
+    $breadcrumbItems = [
+        ['label' => __('dashboard.sales'), 'url' => route('sale.index')],
+        ['label' => __('dashboard.invoice_number') . ' #' . $sale->invoice_number],
+    ];
 @endphp
+
+<div class="py-5">
+    @include('components.breadcrumb', ['items' => $breadcrumbItems])
+</div>
 
 <div class="container-fluid py-5">
 
@@ -85,11 +49,178 @@
 
     </div>
 
-    @if(session('success'))
+    {{-- @if(session('success'))
         <div class="alert alert-success no-print">
             {{ session('success') }}
         </div>
-    @endif
+    @endif --}}
+
+    <div class="card mb-4 no-print">
+        <div class="card-header bg-white">
+            <h5 class="mb-0">{{ __('dashboard.record_details') }}</h5>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.invoice') }}</div>
+                    <strong>#{{ $sale->invoice_number }}</strong>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.date') }}</div>
+                    <strong>{{ $sale->created_at->format('d/m/Y g:i A') }}</strong>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.customer') }}</div>
+                    <strong>{{ $sale->customer?->name ?? __('dashboard.walk_in_customer') }}</strong>
+                    @if($sale->customer)
+                    <div>
+                        <strong class="small"> <span class="badge badge-sa-warning">{{ $sale->customer->phone }}</span></strong>
+                        ,<strong class="small"> <span class="badge badge-sa-info">{{ $sale->customer->email }}</span></strong>
+                    </div>
+                    @endif
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.cashier_label') }}</div>
+                    <strong>{{ $sale->user?->name ?? '-' }}</strong>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.subtotal') }}</div>
+                    <strong>{{ number_format((float) $sale->subtotal, 2) }} USD</strong>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.discount_items') }}</div>
+                    <strong>{{ number_format((float) $sale->saleItems->sum('discount'), 2) }} USD</strong>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.invoice_discount') }}</div>
+                    <strong>{{ number_format((float) $sale->discount, 2) }} USD</strong>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.discount_total') }}</div>
+                    <strong>{{ number_format((float) $sale->saleItems->sum('discount') + (float) $sale->discount, 2) }} USD</strong>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.total') }}</div>
+                    <strong>{{ number_format((float) $sale->total, 2) }} USD</strong>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.paid') }}</div>
+                    <strong>{{ number_format((float) $sale->paid, 2) }} USD</strong>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.remaining') }}</div>
+                    <strong>{{ number_format((float) $sale->remaining_amount, 8) }} USD</strong>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.payment_status') }}</div>
+                    <strong>{{ $saleStatusLabel }}</strong>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.payment_method') }}</div>
+                    <strong>{{ $paymentMethodLabel($sale->payment_method) }}</strong>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">{{ __('dashboard.exchange_rate') }}</div>
+                    <strong>{{ number_format((float) $exchangeRate, 0) }}</strong>
+                </div>
+            </div>
+
+            <hr>
+            <h6>{{ __('dashboard.products') }} {{ __('dashboard.discount') }}</h6>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>{{ __('dashboard.product') }}</th>
+                            <th>{{ __('dashboard.quantity') }}</th>
+                            <th>{{ __('dashboard.price') }} (USD)</th>
+                            <th>{{ __('dashboard.discount') }} (USD)</th>
+                            <th>{{ __('dashboard.total') }} (USD)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($sale->saleItems as $item)
+                            <tr>
+                                <td>{{ $item->product?->name ?? __('dashboard.deleted_product') }}</td>
+                                <td>{{ $item->quantity }}</td>
+                                <td>{{ number_format((float) $item->price, 2) }}</td>
+                                <td>{{ number_format((float) $item->discount, 2) }}</td>
+                                <td>{{ number_format((float) $item->total, 2) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            <hr>
+            <h6>{{ __('dashboard.payment_history') }}</h6>
+            @if($payments->isNotEmpty())
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>{{ __('dashboard.amount') }}</th>
+                                <th>{{ __('dashboard.currency') }}</th>
+                                <th>{{ __('dashboard.payment_method') }}</th>
+                                <th>{{ __('dashboard.amount_in_usd') }}</th>
+                                <th>{{ __('dashboard.date') }}</th>
+                                <th>{{ __('dashboard.recorded_by') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($payments as $payment)
+                                <tr>
+                                    <td>{{ $loop->iteration }}</td>
+                                    <td>{{ number_format((float) $payment->amount, 2) }}</td>
+                                    <td>{{ $payment->currency }}</td>
+                                    <td>{{ $paymentMethodLabel($payment->payment_method) }}</td>
+                                    <td>{{ number_format((float) $payment->amount_usd, 8) }}</td>
+                                    <td>{{ $payment->payment_date ? \Carbon\Carbon::parse($payment->payment_date)->format('d/m/Y g:i A') : '-' }}</td>
+                                    <td>{{ $payment->creator?->name ?? '-' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <p class="text-muted mb-0">{{ __('dashboard.no_payments_recorded') }}</p>
+            @endif
+
+            <hr>
+            <h6>{{ __('dashboard.rounding_adjustments') }}</h6>
+            @if($adjustments->isNotEmpty())
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>{{ __('dashboard.type') }}</th>
+                                <th>{{ __('dashboard.amount') }}</th>
+                                <th>{{ __('dashboard.currency') }}</th>
+                                <th>{{ __('dashboard.amount_in_usd') }}</th>
+                                <th>{{ __('dashboard.date') }}</th>
+                                <th>{{ __('dashboard.recorded_by') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($adjustments as $adjustment)
+                                <tr>
+                                    <td>{{ $adjustment->type ?? '-' }}</td>
+                                    <td>{{ number_format((float) ($adjustment->amount ?? 0), 2) }}</td>
+                                    <td>{{ $adjustment->currency ?? 'USD' }}</td>
+                                    <td>{{ number_format((float) ($adjustment->amount_usd ?? 0), 8) }}</td>
+                                    <td>{{ $adjustment->created_at?->format('d/m/Y g:i A') ?? '-' }}</td>
+                                    <td>{{ $adjustment->creator?->name ?? '-' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <p class="text-muted mb-0">{{ __('dashboard.no_rounding_adjustments') }}</p>
+            @endif
+        </div>
+    </div>
 
     {{-- Printable Receipt --}}
     <div class="receipt-wrapper">
@@ -143,12 +274,12 @@
                     <span>{{ $sale->user?->name ?? '-' }}</span>
                 </div>
 
-                <div class="d-flex justify-content-between">
+                {{-- <div class="d-flex justify-content-between">
                     <span>{{ __('dashboard.exchange_rate') }}</span>
                     <strong>
                         1 USD = {{ number_format((float) $exchangeRate, 0) }} LBP
                     </strong>
-                </div>
+                </div> --}}
 
             </div>
 
@@ -211,10 +342,6 @@
 
             <hr>
 
-            {{-- Invoice Totals --}}
-            <h6 class="fw-bold mb-2">
-                {{ __('dashboard.invoice_summary') }}
-            </h6>
 
             <div class="receipt-totals">
 
@@ -224,7 +351,7 @@
                 </div>
 
                 <div class="d-flex justify-content-between">
-                    <span>{{ __('dashboard.discount_label') }}:</span>
+                    <span>{{ __('dashboard.discount_label') }}</span>
                     <span>{{ number_format($sale->discount, 2) }} USD</span>
                 </div>
 
@@ -244,12 +371,42 @@
                     </strong>
                 </div>
 
+                <div class="receipt-totals">
+
+                    <div class="d-flex justify-content-between">
+                        <span>{{ __('dashboard.remaining_label') }}</span>
+
+                        <strong>
+                            {{ number_format($sale->remaining_amount, 8) }} USD
+                        </strong>
+                    </div>
+
+                    @if(bccomp($remainingUSD, '0', 8) > 0)
+
+                        <div class="d-flex justify-content-between mt-2">
+                            <span>{{ __('dashboard.remaining_in_lbp') }}:</span>
+
+                            <strong>
+                                {{ number_format((float) $remainingLBP, 0) }} LBP
+                            </strong>
+                        </div>
+
+                    @endif
+
+                    <div class="d-flex justify-content-between mt-2">
+                        <span>{{ __('dashboard.status_colon') }}</span>
+
+                        <strong>{{ $saleStatusLabel }}</strong>
+                    </div>
+
+                </div>
+
             </div>
 
             <hr>
 
             {{-- Payment History --}}
-            <h6 class="fw-bold mb-2">
+            {{-- <h6 class="fw-bold mb-2">
                 {{ __('dashboard.payment_history') }}
             </h6>
 
@@ -341,11 +498,10 @@
                 </p>
 
             @endif
-
-            <hr>
+            <hr> --}}
 
             {{-- Rounding Adjustments --}}
-            <h6 class="fw-bold mb-2">
+            {{-- <h6 class="fw-bold mb-2">
                 {{ __('dashboard.rounding_adjustments') }}
             </h6>
 
@@ -405,57 +561,14 @@
                 </p>
 
             @endif
-
-            <hr>
+            <hr> --}}
 
             {{-- Payment Summary --}}
-            <h6 class="fw-bold mb-2">
+            {{-- <h6 class="fw-bold mb-2">
                 {{ __('dashboard.payment_summary') }}
-            </h6>
+            </h6> --}}
 
-            <div class="receipt-totals">
-
-                <div class="d-flex justify-content-between">
-                    <span>{{ __('dashboard.total_paid') }}:</span>
-
-                    <strong>
-                        {{ number_format($sale->paid, 8) }} USD
-                    </strong>
-                </div>
-
-                <div class="d-flex justify-content-between">
-                    <span>{{ __('dashboard.remaining_label') }}:</span>
-
-                    <strong>
-                        {{ number_format($sale->remaining_amount, 8) }} USD
-                    </strong>
-                </div>
-
-                @if(bccomp($remainingUSD, '0', 8) > 0)
-
-                    <div class="d-flex justify-content-between mt-2">
-                        <span>{{ __('dashboard.remaining_in_lbp') }}:</span>
-
-                        <strong>
-                            {{ number_format((float) $remainingLBP, 0) }} LBP
-                        </strong>
-                    </div>
-
-                    <small class="text-muted d-block mt-1">
-                        {{ __('dashboard.rounded_up_to_nearest_1000') }}
-                    </small>
-
-                @endif
-
-                <div class="d-flex justify-content-between mt-2">
-                    <span>{{ __('dashboard.status_colon') }}</span>
-
-                    <strong>{{ $saleStatusLabel }}</strong>
-                </div>
-
-            </div>
-
-            <hr>
+            {{-- <hr> --}}
 
             {{-- Footer --}}
             <div class="text-center small mt-3">
@@ -477,39 +590,5 @@
     </div>
 
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-
-    const saleId = @json($sale->id);
-    const createSaleUrl = @json(route('sale.create'));
-
-    const printKey = `sale_printed_${saleId}`;
-
-    let automaticPrinting = false;
-
-    // Prevent automatic printing again when refreshing the invoice.
-    if (!sessionStorage.getItem(printKey)) {
-
-        automaticPrinting = true;
-
-        sessionStorage.setItem(printKey, '1');
-
-        setTimeout(function () {
-            window.print();
-        }, 700);
-    }
-
-    // After closing the automatic print dialog, start a new sale.
-    window.addEventListener('afterprint', function () {
-
-        if (automaticPrinting) {
-            window.location.href = createSaleUrl;
-        }
-
-    });
-
-});
-</script>
 
 @endsection

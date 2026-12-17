@@ -36,6 +36,8 @@ Route::prefix('{locale}')
 
         Route::middleware('auth')->group(function () {
             Route::resource('/customer', CustomerController::class);
+            Route::post('/customer/quick-create', [CustomerController::class, 'quickCreate'])
+                ->name('customer.quick-create');
             Route::resource('/product', ProductController::class);
             Route::post('/product/import', [ProductController::class, 'import'])->name('product.import');
             Route::resource('/purchase', PurchaseController::class);

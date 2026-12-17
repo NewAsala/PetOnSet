@@ -80,7 +80,7 @@
                                         name="invoice_number"
                                         class="form-control @error('invoice_number') is-invalid @enderror"
                                         value="{{ old('invoice_number', $invoiceNumber) }}"
-                                        required
+                                        required readonly
                                     >
 
                                     @error('invoice_number')
@@ -97,7 +97,8 @@
                                         {{ __('dashboard.customer') }}
                                     </label>
 
-                                    <select name="customer_id" class="form-select">
+                                    <div class="d-flex gap-2">
+                                    <select name="customer_id" id="customer_id" class="form-select">
 
                                         <option value="">
                                             {{ __('dashboard.walk_in_customer') }}
@@ -115,6 +116,10 @@
                                         @endforeach
 
                                     </select>
+                                    <button type="button" class="btn btn-outline-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#quickCustomerModal">
+                                        {{ __('dashboard.add') }}
+                                    </button>
+                                    </div>
 
                                     @error('customer_id')
                                         <div class="text-danger small">
@@ -553,10 +558,10 @@
 
     </div>
 
+    @include('components.quick-customer-modal')
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-
             // ------------------------------------
             // DOM Elements
             // ------------------------------------

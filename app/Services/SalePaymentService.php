@@ -221,6 +221,17 @@ class SalePaymentService
             $sale->paid = $totalPaid;
             $sale->remaining_amount = $remaining;
 
+            $paymentMethods = $sale->payments()
+                ->whereNotNull('payment_method')
+                ->distinct()
+                ->pluck('payment_method');
+
+            if ($paymentMethods->isNotEmpty()) {
+                $sale->payment_method = $paymentMethods->count() === 1
+                    ? $paymentMethods->first()
+                    : 'Mixed';
+            }
+
             $sale->status = bccomp($remaining, '0', 8) === 0
                 ? PaidEnum::PAID->value
                 : PaidEnum::PARTIALLY_PAID->value;

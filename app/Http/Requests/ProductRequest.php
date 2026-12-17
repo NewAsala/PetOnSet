@@ -24,7 +24,7 @@ class ProductRequest extends FormRequest
             ],
 
             'purchase_price' => [
-                'required',
+                'nullable',
                 'numeric',
                 'min:0',
             ],
@@ -36,7 +36,7 @@ class ProductRequest extends FormRequest
             ],
 
             'stock_quantity' => [
-                'required',
+                'nullable',
                 'integer',
                 'min:0',
             ],

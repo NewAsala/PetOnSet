@@ -30,7 +30,7 @@
     <div class="sa-entity-layout" data-sa-container-query="{&quot;920&quot;:&quot;sa-entity-layout--size--md&quot;,&quot;1100&quot;:&quot;sa-entity-layout--size--lg&quot;}">
         <div class="sa-entity-layout__body">
             <div class="sa-entity-layout__main">
-                <div class="card mb-5"> 
+                <div class="card mb-5">
                     <div class="card-body p-5">
                         <div class="mb-5">
                             <h2 class="mb-0 fs-exact-18">{{ __('dashboard.image') }}</h2>
@@ -59,7 +59,7 @@
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
-                       
+
                         <div>
                             <label for="inputDescription" class="form-label">{{ __('dashboard.description') }}</label>
                             <textarea id="inputDescription" class="sa-quill-control form-control @error('description') is-invalid @enderror" name="description" rows="8">{{ old('description', $product->description) }}</textarea>
@@ -85,7 +85,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label for="inputPurchasePrice" class="form-label">{{ __('dashboard.purchase_price') }}</label>
-                                <input type="number" min="0" step="0.01" class="form-control @error('purchase_price') is-invalid @enderror" name="purchase_price" id="inputPurchasePrice" value="{{ old('purchase_price', $product->purchase_price) }}" required />
+                                <input type="number" min="0" step="0.01" class="form-control @error('purchase_price') is-invalid @enderror" name="purchase_price" id="inputPurchasePrice" value="{{ old('purchase_price', $product->purchase_price) }}" readonly />
                                 @error('purchase_price')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -116,7 +116,7 @@
                         <div class="row g-4">
                             <div class="col-md-4">
                                 <label for="inputStockQuantity" class="form-label">{{ __('dashboard.stock_quantity') }}</label>
-                                <input type="number" min="0" step="1" class="form-control @error('stock_quantity') is-invalid @enderror" name="stock_quantity" id="inputStockQuantity" value="{{ old('stock_quantity', $product->stock_quantity) }}" required />
+                                <input type="number" min="0" step="1" class="form-control @error('stock_quantity') is-invalid @enderror" name="stock_quantity" id="inputStockQuantity" value="{{ old('stock_quantity', $product->stock_quantity) }}" readonly />
                                 @error('stock_quantity')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror

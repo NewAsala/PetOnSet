@@ -40,11 +40,11 @@
                 <div class="col-md-6">
 
                     <label for="inputName" class="form-label">
-                        {{ __('dashboard.name') }}
+                        {{ __('dashboard.name') }} *
                     </label>
 
                     <input type="text" class="form-control @error('name') is-invalid @enderror" name="name"
-                        id="inputName" value="{{ old('name', $customer->name) }}">
+                        id="inputName" value="{{ old('name', $customer->name) }}" required>
 
                     @error('name')
                         <div class="invalid-feedback">
@@ -78,11 +78,11 @@
                 <div class="col-md-6">
 
                     <label for="inputPhone" class="form-label">
-                        {{ __('dashboard.phone') }}
+                        {{ __('dashboard.phone') }} *
                     </label>
 
                     <input type="text" class="form-control @error('phone') is-invalid @enderror" name="phone"
-                        id="inputPhone" value="{{ old('phone', $customer->phone) }}">
+                        id="inputPhone" value="{{ old('phone', $customer->phone) }}" required>
 
                     @error('phone')
                         <div class="invalid-feedback">

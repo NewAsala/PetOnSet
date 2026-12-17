@@ -106,6 +106,8 @@ class PurchaseController extends Controller
 
                 // 3. تحديث إجمالي المخزون للمنتج.
                 $product->increment('stock_quantity', $quantity);
+                //test
+                $product->increment('purchase_price', $cost);
 
                 // 4. تسجيل حركة دخول المخزون.
                 StockMovement::create([
@@ -356,7 +358,7 @@ class PurchaseController extends Controller
             ->with('success', 'Purchase deleted successfully.');
     }
 
-    private function ensurePurchaseCanBeChanged(Purchase $purchase): void 
+    private function ensurePurchaseCanBeChanged(Purchase $purchase): void
     {
         foreach ($purchase->purchaseItems as $item) {
             $batches = $item->productBatches;
