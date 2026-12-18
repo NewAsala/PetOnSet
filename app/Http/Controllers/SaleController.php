@@ -68,7 +68,11 @@ class SaleController extends Controller
         return view('dashboard.sales.create',compact('customers', 'products', 'invoiceNumber', 'exchangeRate'));
     }
     
-    public function store(SaleRequest $request,SalePaymentService $paymentService,ExchangeRateService $exchangeRateService) 
+    public function store(
+        SaleRequest $request,
+        SalePaymentService $paymentService,
+        ExchangeRateService $exchangeRateService
+    )
     {
         $data = $request->validated();
 

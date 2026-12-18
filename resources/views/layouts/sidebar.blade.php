@@ -463,6 +463,28 @@
                 </li>
                 <li class="sa-nav__section">
                     <div class="sa-nav__section-title">
+                        <span>Inventory</span>
+                    </div>
+                    <ul class="sa-nav__menu sa-nav__menu--root">
+                        <li @class([
+                            'sa-nav__menu-item',
+                            'sa-nav__menu-item--has-icon',
+                            'sa-nav__menu-item--active' => request()->routeIs('inventory-alerts.*'),
+                        ])>
+                            <a href="{{ route('inventory-alerts.index') }}" class="sa-nav__link"
+                                @if (request()->routeIs('inventory-alerts.*')) aria-current="page" @endif>
+                                <span class="sa-nav__icon">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewbox="0 0 16 16" fill="currentColor">
+                                        <path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm1 11H7v-2h2v2zm0-3H7V4h2v5z"/>
+                                    </svg>
+                                </span>
+                                <span class="sa-nav__title">{{ __('dashboard.inventory_alerts') }}</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                <li class="sa-nav__section">
+                    <div class="sa-nav__section-title">
                         <span>Settings</span>
                     </div>
                     <ul class="sa-nav__menu sa-nav__menu--root">

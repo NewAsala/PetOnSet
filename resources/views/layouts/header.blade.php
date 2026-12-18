@@ -85,8 +85,12 @@
                 @endforeach
             </ul>
         </div>
-        {{-- <div class="sa-toolbar__item dropdown"> {{--  notifications 
-            <button class="sa-toolbar__button" type="button" id="dropdownMenuButton2" data-bs-toggle="dropdown" 
+        <div class="sa-toolbar__item dropdown">
+            @php
+                $headerNotifications = Auth::user()?->unreadNotifications()->latest()->limit(10)->get() ?? collect();
+                $unreadHeaderNotifications = Auth::user()?->unreadNotifications()->count() ?? 0;
+            @endphp
+            <button class="sa-toolbar__button" type="button" id="dropdownMenuButton2" data-bs-toggle="dropdown"
                 data-bs-reference="parent" data-bs-offset="0,1" aria-expanded="false">
                 <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em"
                     viewbox="0 0 16 16" fill="currentColor">
@@ -94,110 +98,66 @@
                         d="M8,13c0,0-5.2,0-7,0c0-1-0.1-1.9,1-1.9C2,5,4,2,6,2c0-1.1,0-2,2-2c1.9,0,2,0.9,2,2c2,0,4,3,4,9c1,0,1,1,1,2C12.7,13,8,13,8,13z M6,14h4c0,1.1,0,2-2,2C6,16,6,15.1,6,14L6,14L6,14z">
                     </path>
                 </svg>
-                <span class="sa-toolbar__button-indicator">3</span>
+                @if ($unreadHeaderNotifications > 0)
+                    <span class="sa-toolbar__button-indicator">{{ $unreadHeaderNotifications }}</span>
+                @endif
             </button>
             <div class="dropdown-menu dropdown-menu-end py-0" aria-labelledby="dropdownMenuButton2">
                 <div class="sa-notifications">
                     <div class="sa-notifications__header">
-                        <div class="sa-notifications__header-title">{{ __('Notifications') }}</div><a
-                            class="sa-notifications__header-action" href>{{ __('Mark All as Read') }}</a>
+                        <div class="sa-notifications__header-title">{{ __('Notifications') }}</div>
+                        <button
+                            id="markNotificationsRead"
+                            class="sa-notifications__header-action border-0 bg-transparent"
+                            type="button"
+                            data-url="{{ route('notifications.read', ['locale' => app()->getLocale()]) }}"
+                        >{{ __('Mark All as Read') }}</button>
                     </div>
-                    <ul class="sa-notifications__list">
-                        <li class="sa-notifications__item"><a href="#" class="sa-notifications__item-button">
-                                <div class="sa-notifications__item-icon">
-                                    <div class="sa-symbol sa-symbol--shape--rounded sa-symbol--style--primary">
-                                        <div class="sa-symbol__icon"><svg xmlns="http://www.w3.org/2000/svg"
-                                                width="1em" height="1em" viewbox="0 0 16 16"
-                                                fill="currentColor">
-                                                <path
-                                                    d="M14.5,15h-1c-0.8,0-1.5-0.7-1.5-1.5v-8C12,4.7,12.7,4,13.5,4h1C15.3,4,16,4.7,16,5.5v8C16,14.3,15.3,15,14.5,15z M8.5,15h-1C6.7,15,6,14.3,6,13.5v-11C6,1.7,6.7,1,7.5,1h1C9.3,1,10,1.7,10,2.5v11C10,14.3,9.3,15,8.5,15z M2.5,15h-1C0.7,15,0,14.3,0,13.5v-5C0,7.7,0.7,7,1.5,7h1C3.3,7,4,7.7,4,8.5v5C4,14.3,3.3,15,2.5,15z">
-                                                </path>
-                                            </svg></div>
+                    <ul class="sa-notifications__list" id="headerNotificationsList">
+                        @forelse ($headerNotifications as $notification)
+                            @php
+                                $alert = $notification->data;
+
+                                if (($alert['type'] ?? null) === 'low_stock' && !empty($alert['product_id'])) {
+                                    $notifiedProduct = \App\Models\Product::find($alert['product_id']);
+
+                                    if ($notifiedProduct) {
+                                        $alert['message'] = $notifiedProduct->name.' — '.$notifiedProduct->stock_quantity.' / '.$notifiedProduct->min_stock;
+                                    }
+                                }
+                            @endphp
+                            <li class="sa-notifications__item">
+                                <a
+                                    href="{{ $alert['url'] ?? '#' }}"
+                                    class="sa-notifications__item-button"
+                                    data-read-url="{{ route('notifications.single.read', ['locale' => app()->getLocale(), 'notification' => $notification->id]) }}"
+                                >
+                                    <div class="sa-notifications__item-body">
+                                        <div class="sa-notifications__item-title sa-notifications__item-title--nowrap">
+                                            {{ __($alert['title'] ?? 'Notification') }}
+                                        </div>
+                                        <div class="sa-notifications__item-subtitle sa-notifications__item-subtitle--nowrap">
+                                            {{ $alert['message'] ?? '' }} — {{ $notification->updated_at->diffForHumans() }}
+                                        </div>
                                     </div>
-                                </div>
+                                </a>
+                            </li>
+                        @empty
+                            <li class="sa-notifications__item">
                                 <div class="sa-notifications__item-body">
-                                    <div class="sa-notifications__item-title sa-notifications__item-title--nowrap">
-                                        New
-                                        report has been
-                                        received</div>
-                                    <div
-                                        class="sa-notifications__item-subtitle sa-notifications__item-subtitle--nowrap">
-                                        24
-                                        hours
-                                        ago</div>
+                                    <div class="sa-notifications__item-title">{{ __('dashboard.no_notifications') }}</div>
                                 </div>
-                            </a></li>
-                        <li class="sa-notifications__item"><a href="#" class="sa-notifications__item-button">
-                                <div class="sa-notifications__item-icon">
-                                    <div class="sa-symbol sa-symbol--shape--rounded sa-symbol--style--warning">
-                                        <div class="sa-symbol__icon"><svg xmlns="http://www.w3.org/2000/svg"
-                                                width="1em" height="1em" viewbox="0 0 16 16"
-                                                fill="currentColor">
-                                                <path
-                                                    d="M8,6C4.7,6,2,4.7,2,3s2.7-3,6-3s6,1.3,6,3S11.3,6,8,6z M2,5L2,5L2,5C2,5,2,5,2,5z M8,8c3.3,0,6-1.3,6-3v3c0,1.7-2.7,3-6,3S2,9.7,2,8V5C2,6.7,4.7,8,8,8z M14,5L14,5C14,5,14,5,14,5L14,5z M2,10L2,10L2,10C2,10,2,10,2,10z M8,13c3.3,0,6-1.3,6-3v3c0,1.7-2.7,3-6,3s-6-1.3-6-3v-3C2,11.7,4.7,13,8,13z M14,10L14,10C14,10,14,10,14,10L14,10z">
-                                                </path>
-                                            </svg></div>
-                                    </div>
-                                </div>
-                                <div class="sa-notifications__item-body">
-                                    <div class="sa-notifications__item-title sa-notifications__item-title--nowrap">
-                                        {{ __('Creating a backup') }}</div>
-                                    <div
-                                        class="sa-notifications__item-subtitle sa-notifications__item-subtitle--nowrap">
-                                        {{ __('Completed:') }} 37% (23.05 MB)</div>
-                                </div>
-                            </a></li>
-                        <li class="sa-notifications__item"><a href="#" class="sa-notifications__item-button">
-                                <div class="sa-notifications__item-icon">
-                                    <div class="sa-symbol sa-symbol--shape--rounded sa-symbol--style--primary">
-                                        <div class="sa-symbol__icon"><svg xmlns="http://www.w3.org/2000/svg"
-                                                width="1em" height="1em" viewbox="0 0 16 16"
-                                                fill="currentColor">
-                                                <path
-                                                    d="M14.2,10.3c-0.1,0.4-0.5,0.7-0.9,0.7H4.8c-0.5,0-0.9-0.3-1-0.8L2.2,4C2.1,3.4,1.6,3,1,3H0.4C0.2,3,0,2.8,0,2.6V1.4C0,1.2,0.2,1,0.4,1h1.4c1,0,1.9,0.7,2.1,1.7l1.5,6.1C5.5,8.9,5.7,9,5.8,9h6.5c0.1,0,0.2-0.1,0.3-0.2l1.1-3.4C13.8,5.2,13.7,5,13.5,5H7.4C7.2,5,7,4.8,7,4.6V3.4C7,3.2,7.2,3,7.4,3H15c0.6,0,1,0.4,1,1v1L14.2,10.3z M4.5,13C5.3,13,6,13.7,6,14.5C6,15.3,5.3,16,4.5,16S3,15.3,3,14.5C3,13.7,3.7,13,4.5,13z M11.5,13c0.8,0,1.5,0.7,1.5,1.5c0,0.8-0.7,1.5-1.5,1.5S10,15.3,10,14.5C10,13.7,10.7,13,11.5,13z">
-                                                </path>
-                                            </svg></div>
-                                    </div>
-                                </div>
-                                <div class="sa-notifications__item-body">
-                                    <div class="sa-notifications__item-title sa-notifications__item-title--nowrap">
-                                        {{ __('Product added to cart') }}</div>
-                                    <div
-                                        class="sa-notifications__item-subtitle sa-notifications__item-subtitle--nowrap">
-                                        Drill
-                                        Screwdriver Brandix
-                                        ALX7054 200
-                                        Watts</div>
-                                </div>
-                            </a></li>
-                        <li class="sa-notifications__item"><a href="#" class="sa-notifications__item-button">
-                                <div class="sa-notifications__item-icon">
-                                    <div class="sa-symbol sa-symbol--shape--rounded sa-symbol--style--info">
-                                        <div class="sa-symbol__icon"><svg xmlns="http://www.w3.org/2000/svg"
-                                                width="1em" height="1em" viewbox="0 0 16 16"
-                                                fill="currentColor">
-                                                <path
-                                                    d="M8,10c-3.3,0-6,2.7-6,6H0c0-3.2,1.9-6,4.7-7.3C3.7,7.8,3,6.5,3,5c0-2.8,2.2-5,5-5s5,2.2,5,5c0,1.5-0.7,2.8-1.7,3.7c2.8,1.3,4.7,4,4.7,7.3h-2C14,12.7,11.3,10,8,10z M8,2C6.3,2,5,3.3,5,5s1.3,3,3,3s3-1.3,3-3S9.7,2,8,2z">
-                                                </path>
-                                            </svg></div>
-                                    </div>
-                                </div>
-                                <div class="sa-notifications__item-body">
-                                    <div class="sa-notifications__item-title sa-notifications__item-title--nowrap">
-                                        {{ __('Customer says') }}</div>
-                                    <div
-                                        class="sa-notifications__item-subtitle sa-notifications__item-subtitle--nowrap">
-                                        {{ __('What is the screen size of') }} Brandix Series B {{ __('monitor?') }}</div>
-                                </div>
-                            </a></li>
+                            </li>
+                        @endforelse
                     </ul>
-                    <div class="sa-notifications__footer"><a class="sa-notifications__footer-action" href>See all 15
-                            notifications</a></div>
+                    <div class="sa-notifications__footer">
+                        <a class="sa-notifications__footer-action" href="{{ route('inventory-alerts.index') }}">{{ __('See all notifications') }}</a>
+                    </div>
                 </div>
             </div>
-        </div> --}}
+        </div>
         <div class="dropdown sa-toolbar__item">
-            <button class="sa-toolbar-user" type="button" id="dropdownMenuButton" data-bs-toggle="dropdown" 
+            <button class="sa-toolbar-user" type="button" id="dropdownMenuButton" data-bs-toggle="dropdown"
                 data-bs-offset="0,1" aria-expanded="false">
                 <span class="sa-toolbar-user__avatar sa-symbol sa-symbol--shape--rounded">
                     <img src="{{ asset('images/customers/user-4-64x64.png') }}" width="64" height="64" alt>
@@ -225,9 +185,100 @@
                             {{ __('Sign Out') }}
                         </button>
                     </form>
-                </li>            
+                </li>
             </ul>
         </div>
     </div>
     <div class="sa-toolbar__shadow"></div>
 </div><!-- sa-app__toolbar / end -->
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const markReadButton = document.getElementById('markNotificationsRead');
+        const notificationsList = document.getElementById('headerNotificationsList');
+
+        if (!markReadButton || !notificationsList) {
+            return;
+        }
+
+        markReadButton.addEventListener('click', async function () {
+            markReadButton.disabled = true;
+
+            try {
+                const response = await fetch(markReadButton.dataset.url, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': @json(csrf_token()),
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    credentials: 'same-origin',
+                });
+
+                if (!response.ok) {
+                    throw new Error('Notifications could not be marked as read.');
+                }
+
+                notificationsList.innerHTML = `
+                    <li class="sa-notifications__item">
+                        <div class="sa-notifications__item-body">
+                            <div class="sa-notifications__item-title">{{ __('dashboard.no_notifications') }}</div>
+                        </div>
+                    </li>
+                `;
+
+                document
+                    .querySelectorAll('.sa-toolbar__button-indicator')
+                    .forEach(function (indicator) {
+                        indicator.remove();
+                    });
+            } catch (error) {
+                markReadButton.disabled = false;
+            }
+        });
+
+        notificationsList.querySelectorAll('[data-read-url]').forEach(function (notificationLink) {
+            notificationLink.addEventListener('click', async function (event) {
+                event.preventDefault();
+
+                const destination = notificationLink.href;
+                const item = notificationLink.closest('.sa-notifications__item');
+
+                try {
+                    const response = await fetch(notificationLink.dataset.readUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': @json(csrf_token()),
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        credentials: 'same-origin',
+                    });
+
+                    if (!response.ok) {
+                        throw new Error('Notification could not be marked as read.');
+                    }
+
+                    if (item) {
+                        item.remove();
+                    }
+
+                    document.querySelectorAll('.sa-toolbar__button-indicator').forEach(function (indicator) {
+                        const count = parseInt(indicator.textContent, 10);
+
+                        if (count > 1) {
+                            indicator.textContent = count - 1;
+                        } else {
+                            indicator.remove();
+                        }
+                    });
+                } catch (error) {
+                    window.location.assign(destination);
+                    return;
+                }
+
+                window.location.assign(destination);
+            });
+        });
+    });
+</script>

@@ -121,12 +121,13 @@
                         {{ __($message) }}
                     </div>
 
-                    <button
+                    {{-- <button
                         type="button"
+                        style="margin:auto !important;"
                         class="btn-close btn-close-white m-auto"
                         data-bs-dismiss="toast"
                         aria-label="Close">
-                    </button>
+                    </button> --}}
 
                 </div>
             </div>

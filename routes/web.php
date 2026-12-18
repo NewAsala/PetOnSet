@@ -62,6 +62,26 @@ Route::prefix('{locale}')
 
             Route::get('/settings', [SettingsController::class, 'editExchangeRate'])->name('settings.edit');
             Route::put('/settings', [SettingsController::class, 'updateExchangeRate'])->name('settings.exchange-rate.update');
+            Route::post('/notifications/read', function () {
+                request()->user()->unreadNotifications->markAsRead();
+
+                return response()->json(['success' => true]);
+            })->name('notifications.read');
+            Route::post('/notifications/{notification}/read', function (\Illuminate\Notifications\DatabaseNotification $notification) {
+                if ((string) $notification->notifiable_id !== (string) request()->user()->getAuthIdentifier()) {
+                    abort(404);
+                }
+
+                $notification->markAsRead();
+
+                return response()->json(['success' => true]);
+            })->name('notifications.single.read');
+            Route::get('/inventory-alerts', [\App\Http\Controllers\InventoryAlertsController::class, 'index'])
+                ->name('inventory-alerts.index');
+            Route::post('/inventory-alerts/batches/{batch}/write-off', [\App\Http\Controllers\InventoryAlertsController::class, 'writeOff'])
+                ->name('inventory-alerts.write-off');
+            Route::post('/inventory-alerts/purchase-order/export', [\App\Http\Controllers\InventoryAlertsController::class, 'exportPurchaseOrder'])
+                ->name('inventory-alerts.purchase-order.export');
 
             Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
             Route::get('/password', [ProfileController::class, 'editPassword'])->name('password.edit');

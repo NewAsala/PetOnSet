@@ -11,20 +11,14 @@
 @endphp
 
 <div class="py-5">
+    
     @include('components.breadcrumb', ['items' => $breadcrumbItems])
-</div>
-
-<div class="container-fluid py-5">
 
     {{-- Actions --}}
     <div class="d-flex justify-content-between align-items-center mb-4 no-print">
 
         <div>
-            <h4 class="mb-1">{{ __('dashboard.sales_invoice') }}</h4>
-
-            <p class="text-muted mb-0">
-                {{ __('dashboard.invoice_number') }} #{{ $sale->invoice_number }}
-            </p>
+            <h4 class="h3 mb-1">{{ __('dashboard.sales_invoice') }}</h4>
         </div>
 
         <div class="d-flex gap-2">
@@ -74,8 +68,8 @@
                     <strong>{{ $sale->customer?->name ?? __('dashboard.walk_in_customer') }}</strong>
                     @if($sale->customer)
                     <div>
-                        <strong class="small"> <span class="badge badge-sa-warning">{{ $sale->customer->phone }}</span></strong>
-                        ,<strong class="small"> <span class="badge badge-sa-info">{{ $sale->customer->email }}</span></strong>
+                        <strong class=""> <span class="badge badge-sa-warning"><a href="tel: {{ $sale->customer->phone }}"><i class="fas fa-phone"></i>: {{ $sale->customer->phone }}</a></span></strong>
+                        <strong class=""> <span class="badge badge-sa-info"><a href="mailto:{{ $sale->customer->email }}"><i class="fas fa-envelope"></i>: {{ $sale->customer->email }}</a></span></strong>
                     </div>
                     @endif
                 </div>
